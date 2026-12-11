@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ด่านรหัสลับ</title>
+<style>
+:root{color-scheme:light dark;--bg:#eef3fb;--card:#fff;--line:#c5d3ee;--fg:#11224a;--muted:#4a5f8c;--btn:#11224a;--btnfg:#fff;--sel:#ffd34e;--selfg:#1a1400;--found:#2a6fe0;--foundfg:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1b36;--card:#14264a;--line:#2c4377;--fg:#eaf1ff;--muted:#9db3dd;--btn:#ffd34e;--btnfg:#1a1400}}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:var(--bg);color:var(--fg);font-family:"Sarabun","Noto Sans Thai","Leelawadee UI",Tahoma,system-ui,sans-serif;line-height:1.6;padding:24px 16px;display:flex;justify-content:center}
+main{width:100%;max-width:520px}
+h1{font-size:clamp(2rem,9vw,3rem);line-height:1.15;margin:12vh 0 16px;font-weight:800}
+h2{font-size:1.75rem;margin:0 0 8px;font-weight:800}
+p{margin:0 0 16px;color:var(--muted);font-size:1.05rem;max-width:42ch}
+button{font:inherit;font-weight:700;font-size:1.1rem;padding:14px 26px;border:0;border-radius:12px;background:var(--btn);color:var(--btnfg);cursor:pointer}
+button:focus-visible{outline:3px solid var(--found);outline-offset:3px}
+#puzzle{padding-top:4vh}
+.count{font-weight:700;color:var(--fg);margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(12,1fr);width:100%;aspect-ratio:1;background:var(--card);border:2px solid var(--line);border-radius:14px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;container-type:inline-size;cursor:pointer}
+.cell{display:grid;place-items:center;font-weight:700;font-size:4.8cqw;box-shadow:inset 0 0 0 .5px var(--line)}
+.cell.found{background:var(--found);color:var(--foundfg)}
+.cell.sel{background:var(--sel);color:var(--selfg)}
+.words{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 0;padding:0;list-style:none}
+.words li{padding:6px 14px;border:1.5px solid var(--line);border-radius:999px;font-weight:700;letter-spacing:.04em}
+.words li.done{background:var(--found);border-color:var(--found);color:var(--foundfg);text-decoration:line-through}
+#msg{margin-top:18px;font-weight:700;color:var(--fg)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<section id="intro">
+<h1>ถอดรหัสสำเร็จ</h1>
+<p>เยี่ยมมาก คุณเดินทางมาถึงหน้านี้ได้แล้ว กดปุ่มด้านล่างเพื่อไปรับรหัสลับ</p>
+<button id="go" type="button">กดปุ่มนี้เพื่อรับรหัสลับ</button>
+</section>
+<section id="puzzle" hidden>
+<h2>ตารางรหัสลับ</h2>
+<p>ลากผ่านตัวอักษรเพื่อเลือกคำที่ต้องหา คำเรียงได้ทั้งแนวนอน แนวตั้ง และแนวทแยง</p>
+<div class="count" id="count" aria-live="polite"></div>
+<div class="grid" id="grid" aria-label="ตารางค้นหาคำศัพท์ 12 คูณ 12"></div>
+<ul class="words" id="words"></ul>
+<div id="msg" aria-live="polite"></div>
+</section>
+</main>
+<script>
+const GRID=["CONOWAVHIEHD", "MOTAUYITBIYY", "RSMRWAIZLRRS", "LEHSOBGZSSWA", "NDGJCNWPNEHM", "RTJTIIRSNRPE", "HEITGCLLDSMF", "AAIROEKAIDDO", "OAUYOURNLNHR", "WOMDCPENXPRT", "RJAASEHNCAMP", "LDARSRNSNEDD"];
+const WORDS=["CAMP", "COMSCI", "FOR", "IS", "WAITING", "YOU"];
+const N=12;
+const gridEl=document.getElementById('grid'),wordsEl=document.getElementById('words'),countEl=document.getElementById('count'),msgEl=document.getElementById('msg');
+const cells=[],chips={},found=new Set();
+GRID.forEach((row,r)=>[...row].forEach((ch,c)=>{const d=document.createElement('div');d.className='cell';d.textContent=ch;d.dataset.r=r;d.dataset.c=c;gridEl.appendChild(d);cells.push(d);}));
+WORDS.forEach(w=>{const li=document.createElement('li');li.textContent=w;wordsEl.appendChild(li);chips[w]=li;});
+function updateCount(){countEl.textContent='พบแล้ว '+found.size+' จาก '+WORDS.length+' คำ';}
+updateCount();
+document.getElementById('go').addEventListener('click',()=>{document.getElementById('intro').hidden=true;document.getElementById('puzzle').hidden=false;window.scrollTo(0,0);});
+let start=null,path=[];
+function cellAt(x,y){const el=document.elementFromPoint(x,y);return el&&el.classList.contains('cell')?el:null;}
+function line(a,b){const r0=+a.dataset.r,c0=+a.dataset.c,dr=+b.dataset.r-r0,dc=+b.dataset.c-c0;
+if(dr!==0&&dc!==0&&Math.abs(dr)!==Math.abs(dc))return null;
+const n=Math.max(Math.abs(dr),Math.abs(dc)),sr=Math.sign(dr),sc=Math.sign(dc),out=[];
+for(let i=0;i<=n;i++)out.push(cells[(r0+sr*i)*N+c0+sc*i]);return out;}
+function paint(){cells.forEach(c=>c.classList.remove('sel'));path.forEach(c=>c.classList.add('sel'));}
+function finish(){if(!start)return;
+const s=path.map(c=>c.textContent).join(''),rev=[...s].reverse().join('');
+const w=WORDS.find(x=>!found.has(x)&&(x===s||x===rev));
+if(w){found.add(w);path.forEach(c=>c.classList.add('found'));chips[w].classList.add('done');updateCount();
+if(found.size===WORDS.length)msgEl.textContent='หาครบทั้ง '+WORDS.length+' คำแล้ว อย่าลืมกลับไปอ่านโจทย์ว่าต้องส่งคำตอบอะไร';}
+start=null;path=[];paint();}
+gridEl.addEventListener('pointerdown',e=>{const c=cellAt(e.clientX,e.clientY);if(!c)return;start=c;path=[c];paint();gridEl.setPointerCapture(e.pointerId);e.preventDefault();});
+gridEl.addEventListener('pointermove',e=>{if(!start)return;const c=cellAt(e.clientX,e.clientY);if(!c)return;const p=line(start,c);if(p){path=p;paint();}});
+gridEl.addEventListener('pointerup',finish);
+gridEl.addEventListener('pointercancel',finish);
+</script>
+</body>
+</html>
